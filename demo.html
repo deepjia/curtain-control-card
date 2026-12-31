@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Curtain Control Card – offline demo</title>
+<style>body{margin:0;background:#e4edf1;color:#203947;font:16px system-ui}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:18px;padding:18px;max-width:1240px;margin:auto}ha-card,curtain-control-card{display:block;background:white;border-radius:24px}output{display:block;text-align:center}</style><main></main><output>Preview · no devices connected</output>
+<script type=module>
+import './dist/curtain-control-card.js';
+for (const [layout,name,pos] of [['pair','双开布帘',46],['sheer','双开纱帘',28],['dual','日夜蜂巢帘',24]]) {
+ const el=document.createElement('curtain-control-card');
+ const entity='cover.demo',mode='select.example',options=['夜帘','半日半夜','日帘','通风','全开'];
+ const hass={language:'zh',states:{[entity]:{state:'open',attributes:{friendly_name:name,current_position:pos,current_tilt_position:42,supported_features:255}},[mode]:{attributes:{options},state:'自定义'}},callService(domain,action,data){document.querySelector('output').textContent=JSON.stringify([domain,action,data]);let a=hass.states[entity].attributes;if(data.position!=null)a.current_position=data.position;if(data.tilt_position!=null)a.current_tilt_position=data.tilt_position;if(action==='open_cover')a.current_position=100;if(action==='close_cover')a.current_position=0;if(data.option){let i=options.indexOf(data.option);a.current_position=[0,0,0,74,100][i];a.current_tilt_position=[100,50,0,0,0][i];hass.states[mode].state=data.option}el.hass=hass}};
+ el.hass=hass;el.setConfig({layout,entity,inline:true,mode_entity:layout==='dual'?mode:undefined});document.querySelector('main').append(el);
+}
+</script>
