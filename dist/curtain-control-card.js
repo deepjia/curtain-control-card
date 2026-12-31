@@ -22,6 +22,22 @@ function command(id, kind, value, invert) {
     ? ["cover", "set_cover_tilt_position", {entity_id:id, tilt_position:invert ? 100-value : value}]
     : ["cover", "set_cover_position", {entity_id:id, position:value}];
 }
+// Presets come from the selector, including the configured target percentages.
+function presetRows(c, selector, tr) {
+  if (!c.mode_entity) return [0,25,50,75,100].map(v=>[v,""]);
+  const a=selector?.attributes || {};
+  const names=Array.isArray(a.shade_presets) && a.shade_presets.length===5 ? a.shade_presets : null;
+  const aliases=new Map([["半日半夜",1],["通风",3],["Half and half",1],["Vent",3]]);
+  return (c.presets || names || a.options || []).map(value=>{
+    if (names && aliases.has(value) && !a.options?.includes(value)) value=names[aliases.get(value)];
+    let hint="";
+    if (value===names?.[1] && valid(a.mixed_shade))
+      hint=tr("Shade ","遮光")+a.mixed_shade+"%";
+    if (value===names?.[3] && valid(a.partial_opening))
+      hint=tr("Open ","开启")+a.partial_opening+"%";
+    return [value,hint];
+  });
+}
 const styles = `
 :host{display:block;color:var(--primary-text-color,#1d303b);font:15px/1.45 var(--ha-font-family-body,system-ui,sans-serif)}
 *{box-sizing:border-box}
@@ -66,6 +82,12 @@ button:focus-visible,.grab:focus-visible{outline:3px solid var(--primary-color,#
 .stop{background:#d5eaf0;color:#154e60}
 .quick{display:flex;gap:5px;margin:10px 0 4px;flex-wrap:wrap}
 .quick button{flex:1 0 auto;font-size:13px;min-height:39px;max-width:100%;overflow-wrap:anywhere;padding:0 7px}
+.quick.has-hints button{min-height:50px;padding:4px;line-height:1.3;font-weight:550}
+.quick.has-hints small{display:block;font-size:11px;font-weight:400;line-height:1.35;opacity:.88;margin-top:3px;font-variant-numeric:tabular-nums}
+.quick.has-hints.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.quick.has-hints.five button{padding-inline:1px}
+@container(max-width:310px){.quick.has-hints.five{gap:3px}.quick.has-hints.five small{font-size:10px}}
+@container(max-width:255px){.quick.has-hints.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .quick [aria-pressed=true]{background:#245f70;color:white}
 .warning{color:var(--error-color,#b53830);text-align:center;font-size:13px}
 footer{font-size:12px;margin-top:4px;gap:6px}
@@ -206,13 +228,23 @@ class CurtainControlCard extends HTMLElement {
   }
   options(){
     const c=this.config, selector=this.hass.states[c.mode_entity];
-    const values=c.mode_entity?(c.presets||selector?.attributes.options||[]):[0,25,50,75,100];
-    const key=JSON.stringify(values);
+    const rows=presetRows(c,selector,this.tr);
+    const values=rows.map(([v])=>v);
+    const key=JSON.stringify(rows);
     if(this.lastOptions!==key){
       this.lastOptions=key;
-      this.quick=values.map(v=>{
+      const bar=this.$(".quick");
+      bar.classList.toggle("has-hints",rows.some(([,hint])=>hint));
+      bar.classList.toggle("five",rows.length===5);
+      this.quick=rows.map(([v,hint])=>{
         const n=document.createElement("button");
         n.textContent=c.mode_entity?v:v+"%";
+        if(hint){
+          const detail=document.createElement("small");
+          detail.textContent=hint;
+          n.append(detail);
+          n.setAttribute("aria-label",v+" · "+hint);
+        }
         n.onclick=()=>c.mode_entity?this.send("select","select_option",{entity_id:c.mode_entity,option:v}):this.commit("open",v);
         return n;
       });

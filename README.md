@@ -10,7 +10,7 @@ Drag either panel of a center-opening curtain, or move the two rails of a day/ni
 
 **HACS** — Open HACS → menu → Custom repositories. Add `https://github.com/deepjia/curtain-control-card` as a **Dashboard** repository (called **Lovelace** or **Plugin** in some versions). Download Curtain Control Card, reload the dashboard and refresh the browser. This is a custom repository, not a default catalog listing.
 
-**Manual** — Copy [curtain-control-card.js](dist/curtain-control-card.js) to `/config/www/`. Under Settings → Dashboards → Resources, add `/local/curtain-control-card.js` as a JavaScript module. Register only one copy. For manual updates, replace the file and change the URL query, for example `?v=1.0.0`.
+**Manual** — Copy [curtain-control-card.js](dist/curtain-control-card.js) to `/config/www/`. Under Settings → Dashboards → Resources, add `/local/curtain-control-card.js` as a JavaScript module. Register only one copy. For manual updates, replace the file and change the URL query, for example `?v=1.1.0`.
 
 ## Add a card
 
@@ -46,9 +46,11 @@ type: custom:curtain-control-card
 entity: cover.example_shade
 layout: dual
 mode_entity: select.example_modes
-presets: [Night, Mixed, Day, Vent, Open]
+presets: [Night, Mixed, Day, Partial, Fully open]
 note: Shade follows the last commanded value
 ```
+
+With [Day Night Shade 1.1+](https://github.com/deepjia/ha-day-night-shade), omit `presets` to follow the five configured modes. Mixed and Partial show the configured shade and opening targets as captions. They refresh when the integration settings change.
 
 The left **Open** handle moves the bottom rail. The right **Shade** handle raises the dark portion of the covered fabric. When fully open, lower the bottom rail before moving Shade. The diagram uses the reported state. With a 30% opening and 40% shade it draws 42% light fabric, 28% dark fabric and 30% exposed glass.
 

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const code=readFileSync(new URL('../dist/curtain-control-card.js',import.meta.url),'utf8');
 const ctx={HTMLElement:class{},customElements:{get:()=>true}};
-const {geometry,dragValue,command,Card}=runInNewContext(code+'\n;({geometry,dragValue,command,Card:CurtainControlCard})',ctx);
+const {geometry,dragValue,command,Card,presetRows:rows}=runInNewContext(code+'\n;({geometry,dragValue,command,presetRows,Card:CurtainControlCard})',ctx);
 test('rails stay within the frame for every percentage pair',()=>{
   for(let p=0;p<=100;p++)for(let t=0;t<=100;t++){
     const {side,bottom,middle}=geometry(p,t);
@@ -44,4 +44,27 @@ test('only commit a changed pointer on release, never cancellation',()=>{
   node.onpointercancel(d);node.onpointerup(d);assert.equal(calls.length,0);
   node.onpointerdown(d);node.onpointermove({...d,clientY:60});assert.equal(calls.length,0);
   node.onpointerup(d);assert.deepEqual(calls,[['shade',60]]);
+});
+const zh=(en,cn)=>cn;
+const options=['夜帘','混合','日帘','半开','全开','自定义'];
+const attrs={options,shade_presets:options.slice(0,5),mixed_shade:50,partial_opening:74};
+const config={mode_entity:'select.demo'};
+test('five live preset targets, never the status-only Custom option',()=>{
+  const r=rows(config,{attributes:attrs},zh);
+  assert.equal(r.length,5);
+  assert.equal(r[1][1],'遮光50%');
+  assert.equal(r[3][1],'开启74%');
+  const updated={...attrs,mixed_shade:65,partial_opening:30};
+  assert.equal(rows(config,{attributes:updated},zh)[1][1],'遮光65%');
+  assert.equal(rows(config,{attributes:updated},zh)[3][1],'开启30%');
+});
+test('migrate old names only with shade metadata, respect reordered presets',()=>{
+  const c={...config,presets:['通风','半日半夜']};
+  const r=rows(c,{attributes:attrs},zh);
+  assert.equal(r[0][0],'半开');
+  assert.equal(r[0][1],'开启74%');
+  assert.equal(r[1][0],'混合');
+  assert.equal(rows(c,{attributes:{options:c.presets}},zh)[0][0],'通风');
+  assert.equal(rows(config,{attributes:{options}},zh)[1][1],'');
+  assert.equal(rows({},null,zh)[2][0],50);
 });
