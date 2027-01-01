@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 const code=readFileSync(new URL('../dist/curtain-control-card.js',import.meta.url),'utf8');
 const ctx={HTMLElement:class{},customElements:{get:()=>true}};
-const {geometry,dragValue,command,Card,presetRows:rows}=runInNewContext(code+'\n;({geometry,dragValue,command,presetRows,Card:CurtainControlCard})',ctx);
+const {geometry,dragValue,command,Card,editorPatch,presetRows:rows}=runInNewContext(code+'\n;({geometry,dragValue,command,presetRows,editorPatch,Card:CurtainControlCard})',ctx);
 test('rails stay within the frame for every percentage pair',()=>{
   for(let p=0;p<=100;p++)for(let t=0;t<=100;t++){
     const {side,bottom,middle}=geometry(p,t);
@@ -67,4 +67,25 @@ test('migrate old names only with shade metadata, respect reordered presets',()=
   assert.equal(rows(c,{attributes:{options:c.presets}},zh)[0][0],'通风');
   assert.equal(rows(config,{attributes:{options}},zh)[1][1],'');
   assert.equal(rows({},null,zh)[2][0],50);
+});
+test('editor preserves nested Mushroom, colors and dashboard metadata',()=>{
+  const c={type:'custom:curtain-control-card',entity:'cover.test',layout:'dual',
+    mushroom:{show_position_control:true},drape_color:'#D1B99F',grid_options:{columns:6}};
+  const before={display:'mushroom',layout:'dual',name:'Test'};
+  const next=editorPatch(c,before,{...before,name:'Room'});
+  assert.equal(next.name,'Room');
+  assert.equal(next.mushroom,c.mushroom);
+  assert.equal(next.drape_color,c.drape_color);
+  assert.equal(next.grid_options,c.grid_options);
+  assert.equal(c.name,undefined);
+  assert.equal(editorPatch(c,before,{...before,display:'inline'}).inline,true);
+});
+test('editor clears stale shortcuts when replacing a selector',()=>{
+  const c={mode_entity:'select.one',presets:['Night'],entity:'cover.one'};
+  const next=editorPatch(c,c,{...c,mode_entity:'select.two'});
+  assert.equal(next.mode_entity,'select.two');
+  assert.equal(next.presets,undefined);
+  assert.equal(editorPatch(c,c,{...c,presets:[]}).presets,undefined);
+  assert.equal(editorPatch(c,c,{...c,entity:''}).entity,c.entity);
+  assert.equal(typeof Card.getConfigElement,'function');
 });

@@ -118,7 +118,116 @@ const panel = `
  <footer><span></span><button class="more"></button></footer>
 </section>`;
 
+// A separate editor keeps dashboard-only options out of service calls.
+function editorPatch(config, before, after) {
+  const next={...config};
+  for (const key of Object.keys(before)) {
+    const v=after[key];
+    if (JSON.stringify(before[key])===JSON.stringify(v)) continue;
+    if (key==="display") {
+      if (v==="inline") next.inline=true;
+      else {
+        delete next.inline;
+        if (v==="mushroom") next.mushroom=config.mushroom||true;
+        else delete next.mushroom;
+      }
+    } else if (v==null || v==="" || (Array.isArray(v)&&!v.length)) {
+      if (key!=="entity") delete next[key];
+    } else next[key]=v;
+  }
+  if (next.mode_entity!==config.mode_entity) delete next.presets;
+  return next;
+}
+
+class CurtainControlEditor extends HTMLElement {
+  constructor(){
+    super();
+    const root=this.attachShadow({mode:"open"});
+    root.innerHTML=`<style>
+      :host{display:block}
+      .colors{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+      label{font-size:13px;color:var(--secondary-text-color);min-width:0}
+      .row{display:flex;align-items:center;gap:6px;border-radius:10px;padding:8px;margin-top:6px;background:var(--secondary-background-color,#eee)}
+      input{min-width:0;font:inherit;color:inherit;border:0;background:none;width:100%}
+      input[type=color]{cursor:pointer;padding:0;width:32px;height:32px;flex:none}
+      input:invalid{color:var(--error-color,#bf3434)}
+      @media(max-width:420px){.colors{grid-template-columns:1fr}}
+    </style><ha-form></ha-form><div class="colors"></div>`;
+    this.form=root.querySelector("ha-form");
+    this.form.computeLabel=s=>this.labels[s.name]||s.name;
+    this.form.addEventListener("value-changed",e=>{
+      e.stopPropagation();
+      this.emit(editorPatch(this.c,this.data,e.detail.value));
+    });
+    this.colors=["drape_color","sheer_color"].map((key,i)=>{
+      const label=document.createElement("label");
+      label.innerHTML='<span></span><div class="row"><input type="color"><input type="text" spellcheck="false"></div>';
+      const [swatch,field]=label.querySelectorAll("input");
+      const save=value=>{
+        const next={...this.c};
+        if(value) next[key]=value; else delete next[key];
+        this.emit(next);
+      };
+      swatch.onchange=()=>save(swatch.value);
+      field.oninput=()=>field.setCustomValidity(!field.value.trim()||CSS.supports("color",field.value.trim())?"":this.invalid);
+      field.onchange=()=>{if(field.reportValidity())save(field.value.trim())};
+      root.querySelector(".colors").append(label);
+      return {key,label,swatch,field,fallback:i?"#f7f8ef":"#637f92"};
+    });
+  }
+  emit(config){
+    this.setConfig(config);
+    this.dispatchEvent(new CustomEvent("config-changed",{detail:{config},bubbles:true,composed:true}));
+  }
+  setConfig(config){this.c=config;this.render()}
+  set hass(value){this.h=value;this.form.hass=value;this.render()}
+  render(){
+    if(!this.h||!this.c)return;
+    const c=this.c,zh=this.h.language.startsWith("zh"),t=(en,cn)=>zh?cn:en;
+    const attrs=this.h.states[c.mode_entity]?.attributes;
+    const presets=attrs?.options||[];
+    const signature=JSON.stringify([zh,c,presets]);
+    if(signature===this.signature)return;
+    this.signature=signature;
+    this.labels={
+      entity:t("Cover","窗帘实体"),layout:t("Curtain type","窗帘类型"),display:t("Display","显示方式"),
+      mode_entity:t("Preset selector","模式选择器"),presets:t("Shortcuts (empty for automatic)","快捷模式（留空自动跟随）"),
+      invert_tilt:t("Invert tilt","反转倾斜方向"),name:t("Name","名称"),icon:t("Icon","图标"),
+      note:t("Footer note","底部说明"),language:t("Language","语言"),
+      drape_color:t("Drape / night","布帘 / 夜帘"),sheer_color:t("Sheer / day","纱帘 / 日帘")
+    };
+    const select=opts=>({select:{mode:"dropdown",options:opts.map(([value,label])=>({value,label}))}});
+    const schema=[], data={};
+    const add=(name,selector,value=c[name],required=false)=>{
+      schema.push({name,selector,required});
+      data[name]=value;
+    };
+    add("entity",{entity:{domain:"cover"}},c.entity,true);
+    add("layout",select([["pair",t("Center opening","双开布帘")],["sheer",t("Sheer","双开纱帘")],["dual",t("Day / night","日夜蜂巢帘")]]),c.layout||"pair",true);
+    add("display",select([["plain",t("Popup","弹窗")],["mushroom",t("Mushroom popup","Mushroom 弹窗")],["inline",t("Inline","直接展示")]]),c.inline?"inline":c.mushroom?"mushroom":"plain",true);
+    if(c.layout==="dual") add("invert_tilt",{boolean:{}},!!c.invert_tilt);
+    add("mode_entity",{entity:{domain:"select"}});
+    if(c.mode_entity) add("presets",{select:{multiple:true,custom_value:true,mode:"dropdown",options:[...new Set([...presets,...(c.presets||[])])]}});
+    add("name",{text:{}});
+    add("icon",{icon:{}});
+    add("note",{text:{}});
+    add("language",select([["zh","中文"],["en","English"]]));
+    this.form.schema=schema;
+    this.form.data=this.data=data;
+    this.invalid=t("Enter a CSS color","请输入有效的 CSS 颜色");
+    for(const {key,label,swatch,field,fallback} of this.colors){
+      label.querySelector("span").textContent=this.labels[key];
+      field.placeholder=t("Default","默认");
+      field.setAttribute("aria-label",this.labels[key]+" CSS");
+      swatch.setAttribute("aria-label",this.labels[key]);
+      if(this.shadowRoot.activeElement!==field)field.value=c[key]||"";
+      swatch.value=/^#[0-9a-f]{6}/i.test(c[key])?c[key].slice(0,7):fallback;
+    }
+  }
+}
+
 class CurtainControlCard extends HTMLElement {
+  static getConfigElement(){return document.createElement(tag+"-editor")}
   constructor() {
     super();
     this.root = this.attachShadow({mode:"open"});
@@ -372,6 +481,7 @@ class CurtainControlCard extends HTMLElement {
   }
 }
 
+if(!customElements.get(tag+"-editor"))customElements.define(tag+"-editor",CurtainControlEditor);
 if(!customElements.get(tag)){
   customElements.define(tag,CurtainControlCard);
   window.customCards=window.customCards||[];

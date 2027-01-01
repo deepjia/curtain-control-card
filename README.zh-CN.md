@@ -2,7 +2,7 @@
 
 [English](README.md) · [下载发布版](https://github.com/deepjia/curtain-control-card/releases/latest)
 
-![布帘、纱帘与日夜蜂巢帘的操作示意](preview.svg)
+![布帘、纱帘与日夜蜂巢帘的操作示意](docs/images/controls.jpg)
 
 ## 安装
 
@@ -10,9 +10,17 @@
 
 也可手动将 [JS 文件](dist/curtain-control-card.js) 放进 `/config/www/`，在仪表盘资源中添加 JavaScript 模块 `/local/curtain-control-card.js`。两种方式选一种，避免重复注册。
 
-## 双开帘
+## 可视化编辑器
 
-添加手动卡片，将示例实体替换为你自己的。双侧同步使用同一个支持百分比定位的 cover。分别控制两台电机时，请先在 HA 里合成一个可定位的实体。
+编辑仪表盘，选择「添加卡片」，搜索 **Curtain Control Card**。选择窗帘实体、窗帘类型和显示方式。可使用普通弹窗、Mushroom 弹窗或直接展示。已有卡片在网格内时，先编辑网格，再选择对应的子卡片。
+
+日夜帘可绑定模式选择器。「快捷模式」留空即可跟随 Day Night Shade 的五个预设。混合和半开的目标比例在集成中设置。底部的色块可以选色，也可输入 CSS 色值，清空则恢复默认。
+
+<p align="center"><img src="docs/images/editor.jpg" width="330" alt="日夜帘的可视化编辑器，含实体选择、快捷模式和配色" /></p>
+
+仍可切换到代码编辑器设置 Mushroom 的嵌套选项。已有 YAML 可以继续使用。以下示例中的实体 ID 需要替换为自己的。
+
+## 双开帘双侧同步使用同一个支持百分比定位的 cover。分别控制两台电机时，请先在 HA 里合成一个可定位的实体。
 
 ```yaml
 type: custom:curtain-control-card
